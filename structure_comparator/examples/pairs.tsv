@@ -1,4 +1,4 @@
-# Production	Shadow
+Production	Shadow
 schema_cmp_demo.prod_stage	schema_cmp_demo.shadow_match
 schema_cmp_demo.prod_stage	schema_cmp_demo.shadow_extra
 schema_cmp_demo.prod_stage	schema_cmp_demo.shadow_bigint
