@@ -1,0 +1,6 @@
+SELECT * FROM VALUES
+  ('L001', CAST(100 AS DECIMAL(18,2)), 'ACTIVE'),
+  ('L002', CAST(210 AS DECIMAL(18,2)), 'CLOSED'),
+  ('L004', CAST(400 AS DECIMAL(18,2)), 'ACTIVE'),
+  ('L005', CAST(NULL AS DECIMAL(18,2)), CAST(NULL AS STRING))
+AS platform(contract_key, balance, status)

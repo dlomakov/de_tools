@@ -24,6 +24,7 @@ This repo is useful if you:
 | Tool | Description |
 |------|------------|
 | Structure Comparator | Compare schemas of Hive tables and Parquet files |
+| [Data Reconciliation](data_reconciliation/README.md) | Compare records by business key and report missing rows and field-level differences |
 | Parquet Analyzer | Analyze Parquet file structure and storage efficiency |
 | YARN API Parser | Collect and store application resource usage metrics from YARN |
 | HDFS Size Estimator | Estimate directory size and replication impact |

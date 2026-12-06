@@ -1,0 +1,16 @@
+version: 1
+reconciliation:
+  name: loan_portfolio_migration
+  left:
+    type: sql
+    file: legacy.sql
+  right:
+    type: sql
+    file: platform.sql
+  keys: [contract_key]
+  attributes:
+    mode: explicit
+    include: [balance, status]
+  output:
+    path: ./recon-output
+    report_mode: differences_only

@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "de-data-reconciliation"
+version = "0.1.0"
+description = "Keyed row and attribute reconciliation with Spark SQL"
+requires-python = ">=3.10"
+dependencies = ["pyspark>=3.5,<3.6", "PyYAML>=6,<7"]
+readme = "README.md"
+
+[project.optional-dependencies]
+test = ["pytest>=8,<9"]
+
+[project.scripts]
+data-reconcile = "reconciliation:main"
+
+[tool.setuptools]
+py-modules = ["reconciliation"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
