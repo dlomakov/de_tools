@@ -1,0 +1,11 @@
+# Production	Shadow
+schema_cmp_demo.prod_stage	schema_cmp_demo.shadow_match
+schema_cmp_demo.prod_stage	schema_cmp_demo.shadow_extra
+schema_cmp_demo.prod_stage	schema_cmp_demo.shadow_bigint
+schema_cmp_demo.prod_decimal	schema_cmp_demo.shadow_decimal
+schema_cmp_demo.prod_stage	schema_cmp_demo.shadow_order
+schema_cmp_demo.prod_array	schema_cmp_demo.shadow_array
+schema_cmp_demo.prod_part	schema_cmp_demo.shadow_part_key
+schema_cmp_demo.prod_part	schema_cmp_demo.shadow_part_order
+schema_cmp_demo.prod_stage	schema_cmp_demo.shadow_physical
+schema_cmp_demo.prod_stage	schema_cmp_demo.shadow_missing
