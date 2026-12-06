@@ -1,8 +1,8 @@
 name := "structure_comparator"
-version := "1.1.0"
-scalaVersion := sys.props.getOrElse("scala.version.for.spark", "2.11.12")
+version := "1.2.0"
+scalaVersion := sys.props.getOrElse("scala.version.for.spark", "2.12.18")
 
-val sparkVersion = sys.props.getOrElse("spark.version", "2.4.7")
+val sparkVersion = sys.props.getOrElse("spark.version", "3.5.6")
 
 libraryDependencies ++= Seq(
   "org.apache.spark" %% "spark-core" % sparkVersion % Provided,
