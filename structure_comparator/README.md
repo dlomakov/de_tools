@@ -1,6 +1,6 @@
 # Structure Comparator
 
-Compare a production Hive table with its shadow before switching a writer. Run a single comparison from a Scala notebook or check a release list in one Spark application. The input order is always **production, shadow**.
+Compare two Hive tables. Run a single comparison from a Scala notebook or check a release list in one Spark application.
 
 [Scala source](src/main/scala/StructureComparator.scala) · [Hive examples](examples/schema_cases.hql) · [Example batch](examples/pairs.tsv)
 
