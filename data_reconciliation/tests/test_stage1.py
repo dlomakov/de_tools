@@ -1,22 +1,10 @@
 from pathlib import Path
 
 import pytest
-from pyspark.sql import SparkSession
 
 from reconciliation import _publish, reconcile, run
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
-
-
-@pytest.fixture(scope="session")
-def spark(tmp_path_factory):
-    session = (SparkSession.builder.master("local[2]").appName("stage1-tests")
-               .config("spark.ui.enabled", "false").config("spark.sql.shuffle.partitions", "2")
-               .config("spark.sql.warehouse.dir", str(tmp_path_factory.mktemp("warehouse")))
-               .getOrCreate())
-    session.sparkContext.setLogLevel("ERROR")
-    yield session
-    session.stop()
 
 
 def test_loans_cli_contract_and_publication(spark, tmp_path):
