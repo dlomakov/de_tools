@@ -1,0 +1,13 @@
+version: 1
+reconciliation:
+  name: t_xref_oper_type
+  left:
+    type: table
+    name: cred_port_lp.t_xref_oper_type
+  right:
+    type: table
+    name: cred_port_lp_shadow.t_xref_oper_type
+  keys: [oper_type_code]
+  attributes:
+    mode: explicit
+    include: [oper_type_name]

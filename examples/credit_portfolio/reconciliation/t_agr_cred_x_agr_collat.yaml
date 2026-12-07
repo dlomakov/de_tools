@@ -1,0 +1,10 @@
+version: 1
+reconciliation:
+  name: t_agr_cred_x_agr_collat
+  left:
+    type: table
+    name: cred_port_lp.t_agr_cred_x_agr_collat
+  right:
+    type: table
+    name: cred_port_lp_shadow.t_agr_cred_x_agr_collat
+  keys: [agr_cred_id, agr_collat_id, start_dt]

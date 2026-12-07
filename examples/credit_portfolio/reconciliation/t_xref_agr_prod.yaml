@@ -1,0 +1,13 @@
+version: 1
+reconciliation:
+  name: t_xref_agr_prod
+  left:
+    type: table
+    name: cred_port_lp.t_xref_agr_prod
+  right:
+    type: table
+    name: cred_port_lp_shadow.t_xref_agr_prod
+  keys: [agr_prod_code]
+  attributes:
+    mode: explicit
+    include: [agr_prod_name]

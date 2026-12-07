@@ -1,0 +1,14 @@
+version: 1
+reconciliation:
+  name: t_agr_cred
+  parameters:
+    as_of: '2026-12-06'
+  left:
+    type: view
+    name: cred_port_lp.v_agr_cred_business
+    filter: report_dt = :as_of
+  right:
+    type: view
+    name: cred_port_lp_shadow.v_agr_cred_business
+    filter: report_dt = :as_of
+  keys: [agr_cred_id, report_dt]
