@@ -1,0 +1,10 @@
+version: 1
+reconciliation:
+  name: t_agr_cred_restruct
+  left:
+    type: table
+    name: cred_port_lp.t_agr_cred_restruct
+  right:
+    type: table
+    name: cred_port_lp_shadow.t_agr_cred_restruct
+  keys: [agr_cred_id, restruct_dt]

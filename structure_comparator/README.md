@@ -4,6 +4,8 @@ Compare two Hive tables. Run a single comparison from a Scala notebook or check 
 
 [Scala source](src/main/scala/StructureComparator.scala) · [Hive examples](examples/schema_cases.hql) · [Example batch](examples/pairs.tsv)
 
+[Credit portfolio parallel-run example with DDL, sample rows and expected reports](../examples/credit_portfolio/README.md)
+
 ## 1. What the three checks cover
 
 | Report line | What is compared | Example that fails |

@@ -1,0 +1,10 @@
+version: 1
+reconciliation:
+  name: t_fact_oper
+  left:
+    type: view
+    name: cred_port_lp.v_fact_oper_business
+  right:
+    type: view
+    name: cred_port_lp_shadow.v_fact_oper_business
+  keys: [agr_cred_id, oper_id, acc_type_code, inc_flag]

@@ -1,0 +1,10 @@
+version: 1
+reconciliation:
+  name: t_agr_cred_overdue
+  left:
+    type: table
+    name: cred_port_lp.t_agr_cred_overdue
+  right:
+    type: table
+    name: cred_port_lp_shadow.t_agr_cred_overdue
+  keys: [agr_cred_id, agr_cred_ovr_type_code, agr_cred_ovr_start_dt]

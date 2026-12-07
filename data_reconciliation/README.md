@@ -4,6 +4,8 @@ Compare the **values** in two Spark datasets that represent the same business en
 
 Configure a pair of tables, views or SQL queries in YAML. The engine validates both snapshots and produces two distributed Parquet reports, one per business key and one per compared attribute. Use stable inputs throughout validation and reporting.
 
+[Credit portfolio parallel-run example with DDL, sample rows and expected reports](../examples/credit_portfolio/README.md)
+
 ## Run the loan example
 
 Requirements: Python 3.10+, Spark 3.5.x, Java 17 and PyYAML on the driver. From this directory:
