@@ -1,28 +1,30 @@
-from pathlib import Path
-
 import pytest
 
 from reconciliation import _publish, reconcile, run
 
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
-
-def test_loans_cli_contract_and_publication(spark, tmp_path):
-    target = run(spark, EXAMPLES / "loans.yaml", output=str(tmp_path), run_id="demo")
+def test_portfolio_contracts_and_publication(spark, portfolio_samples, tmp_path):
+    cfg = portfolio_samples / "configs" / "t_agr_cred.yaml"
+    target = run(spark, cfg, output=str(tmp_path), run_id="contracts")
     rows = spark.read.parquet(target + "/recon_rows")
-    assert rows.columns == ["contract_key", "presence_status", "comparison_status", "mismatch_count"]
-    assert {tuple(row) for row in rows.collect()} == {
-        ("L001", "BOTH", "EQUAL", 0), ("L002", "BOTH", "DIFFERENT", 2),
-        ("L003", "LEFT_ONLY", "NOT_APPLICABLE", None), ("L004", "RIGHT_ONLY", "NOT_APPLICABLE", None),
-        ("L005", "BOTH", "EQUAL", 0),
+    assert rows.columns == ["agr_cred_id", "report_dt", "presence_status", "comparison_status", "mismatch_count"]
+    assert {r.report_dt for r in rows.select("report_dt").distinct().collect()} == {"2026-12-06"}
+    assert {(r.agr_cred_id, r.presence_status, r.comparison_status, r.mismatch_count) for r in rows.collect()} == {
+        ("41000001", "BOTH", "DIFFERENT", 1), ("41000002", "BOTH", "DIFFERENT", 1),
+        ("41000003", "BOTH", "DIFFERENT", 1), ("41000004", "BOTH", "DIFFERENT", 2),
+        ("41000005", "BOTH", "EQUAL", 0), ("41000006", "LEFT_ONLY", "NOT_APPLICABLE", None),
+        ("ca310007-92e7-48cc-8bea-000000000007", "RIGHT_ONLY", "NOT_APPLICABLE", None),
     }
     details = spark.read.parquet(target + "/recon_attributes")
-    assert {tuple(row) for row in details.collect()} == {
-        ("L002", "balance", "200.00", "210.00", "DIFFERENT"),
-        ("L002", "status", "ACTIVE", "CLOSED", "DIFFERENT"),
+    assert {(r.agr_cred_id, r.attribute_name, r.left_value, r.right_value) for r in details.collect()} == {
+        ("41000001", "total_bal_amt", "1000.0000", "1000.1000"),
+        ("41000002", "total_bal_amt", "2000.0000", "2000.0100"),
+        ("41000003", "total_bal_amt", "300.0000", "300.0010"),
+        ("41000004", "total_bal_amt", "400.0000", "400.0001"),
+        ("41000004", "agr_prod_code", "TERM_LOAN", "CREDIT_LINE"),
     }
     with pytest.raises(FileExistsError):
-        run(spark, EXAMPLES / "loans.yaml", output=str(tmp_path), run_id="demo")
+        run(spark, cfg, output=str(tmp_path), run_id="contracts")
     assert not list(tmp_path.glob(".stage-*"))
 
 

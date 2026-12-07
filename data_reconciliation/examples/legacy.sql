@@ -1,8 +1,0 @@
-SELECT * FROM VALUES
-  (DATE '2025-04-30', 'L001', CAST(100 AS DECIMAL(18,2)), 'ACTIVE'),
-  (DATE '2025-04-30', 'L002', CAST(200 AS DECIMAL(18,2)), 'ACTIVE'),
-  (DATE '2025-04-30', 'L003', CAST(300 AS DECIMAL(18,2)), 'CLOSED'),
-  (DATE '2025-04-30', 'L005', CAST(NULL AS DECIMAL(18,2)), CAST(NULL AS STRING)),
-  (DATE '2025-03-31', 'L001', CAST(90 AS DECIMAL(18,2)), 'ACTIVE')
-AS legacy(snapshot_date, contract_key, balance, status)
-WHERE snapshot_date = :as_of

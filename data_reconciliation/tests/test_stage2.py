@@ -1,12 +1,10 @@
 from datetime import date
-from pathlib import Path
 
 import pytest
 import yaml
 
 from reconciliation import _cli_parameters, load_config, run
 
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 BASE = {
     "left": {"type": "view", "name": "left_snapshot"},
     "right": {"type": "view", "name": "right_snapshot"},
@@ -69,17 +67,22 @@ def test_cli_scalar_overrides():
             _cli_parameters(args)
 
 
-def test_parameterized_snapshot_and_dry_run(spark, tmp_path):
-    opts = {"parameters": {"as_of": date(2025, 3, 31)}, "output": str(tmp_path)}
-    preview = run(spark, EXAMPLES / "loans.yaml", dry_run=True, **opts)
-    assert "FULL OUTER JOIN" in preview and "stack(2," in preview and "<=>" in preview
-    assert "-- k0 = `contract_key`" in preview and ":a1 = `status`" in preview
+def test_parameterized_snapshot_and_dry_run(spark, portfolio_samples, tmp_path):
+    sample = portfolio_samples / "configs" / "t_agr_cred.yaml"
+    preview = run(spark, sample, dry_run=True, output=str(tmp_path))
+    assert "FULL OUTER JOIN" in preview and "stack(10," in preview and "<=>" in preview
+    assert "-- k0 = `agr_cred_id`" in preview and "-- k1 = `report_dt`" in preview
     assert list(tmp_path.iterdir()) == []
-    target = run(spark, EXAMPLES / "loans.yaml", run_id="march", **opts)
-    assert [tuple(r) for r in spark.read.parquet(target + "/recon_rows").collect()] == [
-        ("L001", "BOTH", "DIFFERENT", 1)]
-    assert [tuple(r) for r in spark.read.parquet(target + "/recon_attributes").collect()] == [
-        ("L001", "balance", "90.00", "95.00", "DIFFERENT")]
+
+    # Bind the same absent partition in a SQL source and a view filter.
+    cfg = load_config(sample)
+    cfg["left"] = {"type": "sql", "file": "snapshot.sql"}
+    (tmp_path / "snapshot.sql").write_text(
+        "SELECT * FROM cred_port_lp.v_agr_cred_business WHERE report_dt = :as_of")
+    target = run(spark, config(tmp_path, **cfg), run_id="earlier", output=str(tmp_path),
+                 parameters={"as_of": "2026-12-05"})
+    assert spark.read.parquet(target + "/recon_rows").count() == 0
+    assert spark.read.parquet(target + "/recon_attributes").count() == 0
 
 
 def test_composite_key_diagnostics_from_both_sources(spark, tmp_path):
@@ -144,12 +147,12 @@ def test_yaml_source_aliases_and_overrides(tmp_path):
     path = tmp_path / "sources.yaml"
     path.write_text("""version: 1
 reconciliation:
-  left: &source {type: table, name: legacy.loans}
-  right: {<<: *source, name: shadow.loans}
+  left: &source {type: table, name: cred_port_lp.t_agr_cred}
+  right: {<<: *source, name: cred_port_lp_shadow.t_agr_cred}
   keys: [id]
 """)
     cfg = load_config(path)
-    assert cfg["right"] == {"type": "table", "name": "shadow.loans"}
+    assert cfg["right"] == {"type": "table", "name": "cred_port_lp_shadow.t_agr_cred"}
 
 
 def test_key_samples_are_bounded(spark, tmp_path):
