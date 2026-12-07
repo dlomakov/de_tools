@@ -23,7 +23,7 @@ This repo is useful if you:
 
 | Tool | Description |
 |------|------------|
-| Structure Comparator | Compare schemas of Hive tables and Parquet files |
+| [Structure Comparator](structure_comparator/README.md) | Compare schemas of Hive tables and Parquet files |
 | [Data Reconciliation](data_reconciliation/README.md) | Compare records by business key and report missing rows and field-level differences |
 | Parquet Analyzer | Analyze Parquet file structure and storage efficiency |
 | YARN API Parser | Collect and store application resource usage metrics from YARN |
@@ -33,25 +33,7 @@ This repo is useful if you:
 
 ## 📦 Contents
 
-### 1. Structure_comparator
-Language: Scala\
-Purpose: Compare the schema structures of two tables in a Hadoop/Spark environment.
-
-Features:
-- Launches a SparkSession and compares:
-  * Hive table schemas.
-  * Partitioning fields.
-  * Physical Parquet file schemas in storage.
-- Great for ensuring compatibility and identifying discrepancies between table versions.
-
-When to use:
-- after schema changes
-- during migrations
-- debugging broken pipelines
-
----
-
-### 2. Parquet_analyzer
+### Parquet_analyzer
 Language: Python (using PyArrow and Pandas)\
 Purpose: Analyze Parquet file metadata.
 
@@ -76,7 +58,7 @@ Example use cases
 
 ---
 
-### 3. Yarn_api_parser
+### Yarn_api_parser
 Language: Python (integrating with Airflow and using requests)\
 Purpose: Collect and load application execution statistics from the YARN API.
 
@@ -98,7 +80,7 @@ Use cases:
 
 ---
 
-### 4. HDFS_size_estimator
+### HDFS_size_estimator
 Language: Python\
 Purpose: Estimate the number of files and directory size in HDFS.
 

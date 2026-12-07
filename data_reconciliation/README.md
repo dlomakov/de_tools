@@ -1,137 +1,103 @@
 # Data Reconciliation
 
-Compare the **values** in two Spark datasets that represent the same business entities. For example, a legacy loan portfolio and its platform replacement may have the same schema and still disagree on balances, statuses or which contracts exist.
+Compare the credit portfolio in `cred_port_lp` with the parallel run in `cred_port_lp_shadow`. Both tracks use identical Hive table definitions. The sample contains different balances, source-specific lookup IDs and contracts present on only one side.
 
-Configure a pair of tables, views or SQL queries in YAML. The engine validates both snapshots and produces two distributed Parquet reports, one per business key and one per compared attribute. Use stable inputs throughout validation and reporting.
+## Load the credit portfolio sample
 
-[Credit portfolio parallel-run example with DDL, sample rows and expected reports](../examples/credit_portfolio/README.md)
+Run from `data_reconciliation/` with Spark 3.5.x, Java 17 and Python 3.10+. Use an empty demo catalog for these database names and run the inserts once. Both snapshots contain the reporting partition `2026-12-06`.
 
-## Run the loan example
-
-Requirements: Python 3.10+, Spark 3.5.x, Java 17 and PyYAML on the driver. From this directory:
+[Portfolio model](samples/model.svg) · [PNG](samples/model.png) · [DDL](samples/01_create.hql) · [Inserts](samples/02_seed.hql) · [Business views](samples/03_business_views.hql) · [Article queries](samples/04_article_queries.hql)
 
 ```bash
-python -m venv .venv
-. .venv/bin/activate
-pip install -e '.[test]'
-spark-submit --master 'local[2]' reconciliation.py \
-  --config examples/loans.yaml --output ./recon-output --run-id demo
+spark-sql -f samples/01_create.hql &&
+spark-sql -f samples/02_seed.hql &&
+spark-sql -f samples/03_business_views.hql
 ```
 
-[Loan configuration](examples/loans.yaml) · [Legacy query](examples/legacy.sql) · [Platform query](examples/platform.sql)
+The two dictionaries map local product and operation IDs to stable business codes. Common loan and collateral IDs retain their numeric-string IDs. Shadow-only agreements use UUIDs. The account snapshot uses 20-digit account numbers. The scheduled operations, collateral agreements and allocations have SCD2 versions with half-open validity intervals.
 
-The default snapshot is April 30, 2025. Each side contains four synthetic contracts for that date. Three keys match. Two matched contracts agree, including one where both attributes are NULL on both sides. One matched contract differs in two fields.
+## Compare loan contracts
 
-| contract_key | presence_status | comparison_status | mismatch_count |
-| --- | --- | --- | ---: |
-| L001 | BOTH | EQUAL | 0 |
-| L002 | BOTH | DIFFERENT | 2 |
-| L003 | LEFT_ONLY | NOT_APPLICABLE | NULL |
-| L004 | RIGHT_ONLY | NOT_APPLICABLE | NULL |
-| L005 | BOTH | EQUAL | 0 |
+Install the driver dependencies with `python -m pip install -e '.[test]'`. Run the same loan snapshot with raw product IDs and with resolved product codes.
 
-| contract_key | attribute_name | left_value | right_value | status |
-| --- | --- | --- | --- | --- |
-| L002 | balance | 200.00 | 210.00 | DIFFERENT |
-| L002 | status | ACTIVE | CLOSED | DIFFERENT |
+```bash
+spark-submit reconciliation.py --config samples/configs/t_agr_cred_raw.yaml --output ./recon-output --run-id raw
+spark-submit reconciliation.py --config samples/configs/t_agr_cred.yaml --output ./recon-output --run-id business
+```
 
-Read the two Parquet directories from Spark SQL:
+Five loans exist on both sides. One additional loan appears in production and one in shadow. The raw comparison reports nine differing fields across the five matched loans. Resolving product codes leaves five differing fields across four loans.
+
+| Loan ID | Production balance | Shadow balance | Shadow − production | Product after lookup |
+| --- | ---: | ---: | ---: | --- |
+| 41000001 | 1000.0000 | 1000.1000 | 0.1000 | TERM_LOAN on both sides |
+| 41000002 | 2000.0000 | 2000.0100 | 0.0100 | CREDIT_LINE on both sides |
+| 41000003 | 300.0000 | 300.0010 | 0.0010 | TERM_LOAN on both sides |
+| 41000004 | 400.0000 | 400.0001 | 0.0001 | TERM_LOAN → CREDIT_LINE |
+
+Closed loan `41000005` remains in both snapshots with zero balance. Its raw product IDs differ, but both resolve to TERM_LOAN. The dictionary comparisons preserve case, so `Term loan` and `term loan` are reported as different names for the same product code.
+
+## How to read the reports
+
+The engine rejects mismatched selected types, duplicate business keys and NULL key components before the join. A full outer join on all key columns yields one row per key in `recon_rows`. Spark SQL compares each matched pair with `<=>` on the original types. `STACK` produces the field-level report, `recon_attributes`. Only its display values are cast to strings. Missing rows appear in the row report.
 
 ```sql
-SELECT * FROM parquet.`./recon-output/run_id=demo/recon_rows` ORDER BY contract_key;
-SELECT * FROM parquet.`./recon-output/run_id=demo/recon_attributes` ORDER BY contract_key, attribute_name;
+SELECT agr_cred_id, attribute_name, left_value, right_value
+FROM parquet.`./recon-output/run_id=business/recon_attributes`
+ORDER BY agr_cred_id, attribute_name;
 ```
 
-## Validate a snapshot before writing reports
+Each row below corresponds to one [sample configuration](samples/configs/). Snapshot jobs filter on the string partition `report_dt`. Versioned jobs compare the complete history, including `start_dt` in the key.
 
-From the same directory, inspect the March snapshot with the same configuration.
+| Config | Matched equal | Matched different | Production only | Shadow only | Differing fields |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `t_agr_cred_raw` | 0 | 5 | 1 | 1 | 9 |
+| `t_agr_cred` | 1 | 4 | 1 | 1 | 5 |
+| `t_agr_cred_acc` | 3 | 4 | 1 | 1 | 4 |
+| `t_fact_oper` | 4 | 0 | 1 | 1 | 0 |
+| `t_plan_oper` | 2 | 1 | 1 | 1 | 1 |
+| `t_agr_cred_overdue` | 2 | 1 | 0 | 0 | 1 |
+| `t_agr_cred_restruct` | 1 | 0 | 0 | 1 | 0 |
+| `t_agr_collat` | 3 | 0 | 1 | 1 | 0 |
+| `t_agr_cred_x_agr_collat` | 5 | 0 | 1 | 1 | 0 |
+| `t_xref_agr_prod` | 0 | 2 | 0 | 0 | 2 |
+| `t_xref_oper_type` | 0 | 4 | 0 | 0 | 4 |
+
+## Configuration and validation
+
+Use `version: 1` and define the following options under `reconciliation`.
+
+| Option | Behavior |
+| --- | --- |
+| `left`, `right` | A table or view with a qualified `name`, or a single SELECT/WITH query in a `file` relative to the YAML file. |
+| `keys` | Ordered nonempty list of columns. Loans use `[agr_cred_id, report_dt]`. The entire tuple must be unique on each side. |
+| `parameters`, source `filter` | Bind named SQL values in a query or a source predicate, such as `report_dt = :as_of`. Repeat `--param name=value` to override declared values. Quote date strings passed to the CLI to preserve the STRING partition type. |
+| `attributes` | `mode: auto` compares all non-key columns with optional `exclude`. `mode: explicit` takes an `include` list. An empty include list compares key presence only. |
+| `context_columns` | Carry optional typed fields from both sides into the reports. |
+| `validation` | `duplicate_keys`, `null_keys` and `schema_mismatch` all default to `fail`. A key failure reports up to five offending tuples per side. |
+| `output` | `report_mode` is `differences_only` (default) or `all` for field detail. Set `path` or pass `--output` for a local or HDFS destination. Both reports publish together under a fresh run ID. |
+
+Use `--dry-run` to validate actual schemas and keys and print the generated SQL before publishing reports.
 
 ```bash
-spark-submit --master 'local[2]' reconciliation.py \
-  --config examples/loans.yaml --dry-run --param as_of=2025-03-31
+spark-submit reconciliation.py --config samples/configs/t_agr_cred.yaml --dry-run --param "as_of='2026-12-06'"
 ```
 
-A dry run resolves the inputs, validates the selected schema and scans both sides for bad keys. On success it prints the generated join and report queries. It skips the comparison join, the attribute expansion and all report writes. The SQL preview labels projected keys and attributes with their source names. `{left}`, `{right}` and `{wide}` stand for Spark relations bound at execution.
+## Jupyter and YARN
 
-Remove `--dry-run` and add `--run-id march` to publish the March reports. Both sides contain contract `L001` on March 31. The attribute report shows its balance changing from `90.00` to `95.00`.
-
-## YAML contract
-
-Keep `version: 1` at the document root. `reconciliation.left`, `right` and `keys` are required. Unknown options, repeated YAML mapping keys and invalid combinations fail during configuration loading.
-
-| Configuration under `reconciliation` | Behavior |
-| --- | --- |
-| `left`, `right` | Use `{type: table, name: db.table}`, `{type: view, name: db.view}`, or `{type: sql, file: query.sql}`. SQL files contain a single trusted SELECT or WITH query and resolve relative to the YAML file on the driver. |
-| `parameters` | Optional named scalar values. Use `:as_of` in a SQL file or source filter. The CLI accepts repeatable `--param name=value` overrides for declared names. Spark binds typed literals. Quote a YAML string such as `"001"` to preserve leading zeroes. |
-| `left.filter`, `right.filter` | Optional Spark SQL predicates over the respective source columns. They run before schema and key validation. Use the same business snapshot on both sides. |
-| `validation` | The rules `duplicate_keys`, `null_keys` and `schema_mismatch` all default to `fail`. A different policy is a configuration error. |
-| `keys` | An ordered list such as `[contract_key]` or `[contract_key, snapshot_date]`. The complete tuple must be unique on each side and every component must be non-NULL. Types must match. |
-| `attributes.mode: auto` | Compare every non-key column except the optional `exclude` list. A difference in the remaining column sets is an input error. This is the default mode. |
-| `attributes.mode: explicit` | Compare exactly the non-key columns in `include`. Use the exact source spellings. Selected types must match. An empty list requests presence-only reconciliation. |
-| `context_columns` | Optional fields present on both sides, retained as typed `left_context` and `right_context` structs in both reports. In auto mode, add them to `exclude` if they are only for grouping. |
-| `output.report_mode` | `differences_only` (default) or `all`. Applies only to attribute detail. In the example, `all` returns six comparisons: four equal and two different. |
-| `output.path` | Local filesystem or HDFS output root. `--output` overrides it. Each successful run publishes a fresh `run_id=<id>` directory. Omit `--run-id` for a generated UUID. |
-
-`recon_rows` preserves the original typed key columns, in the configured order. One-sided keys have no attribute comparisons and a NULL mismatch count. Matched rows with zero selected attributes have a count of zero. Map-valued comparisons, including nested maps, require normalization in the source query. Output order is unspecified.
-
-## Validation failures
-
-| Condition | Diagnostic or behavior |
-| --- | --- |
-| Malformed YAML or duplicate mapping key | The file path and YAML location identify the error. |
-| Missing table, SQL file or parameter used in a query | The error identifies the source side and its table, view or file. |
-| A key or selected attribute is missing or has a different Spark type | Validation reports the column. Type differences include decimal precision and scale and nested array or struct types. Normalize these in a source query if the business definitions agree. |
-| A key contains NULL or a complete key occurs more than once | The run reports up to five offending tuples per side in key order, with field names, values and occurrence counts. |
-
-For a key of `[contract_id, snapshot_date]`, two different dates for one contract are valid. A repeat of the same contract on the same date produces a diagnostic such as `left: duplicate key (contract_id='L001', snapshot_date=datetime.date(2025, 3, 31)), occurrences=2`. Key checks apply to the filtered inputs. On a validation failure the CLI exits with an error before publishing either report.
-
-## How comparison works
-
-1. Validate the selected schemas. Group each side by its full key and reject NULL components or duplicate tuples before joining. This prevents a many-to-many join from multiplying mismatches.
-2. Add a presence marker to each source and perform a **FULL OUTER JOIN** on all key components. Markers distinguish a missing row from a present row with NULL business attributes. Key components stay separate.
-3. Compute each attribute's equality flag using Spark SQL **`<=>` on the original types**. Both NULL is equal. NULL vs a value is different. Sum the failed comparisons for the row report.
-4. Use **`STACK`** on matched rows to form the long-format attribute report. Values are cast to STRING for display only. Real SQL NULL values remain NULL. Both outputs reuse the cached joined data.
-5. The CLI writes both Parquet datasets to a staging directory and publishes the pair with a single rename. An existing run ID is rejected. Business differences are successful comparison results. Invalid inputs and write failures fail the job.
-
-## Use an existing Spark session
+Pass an existing Spark session in Jupyter. The caller retains the session.
 
 ```python
-from reconciliation import reconcile
-
-with reconcile(
-    spark,
-    spark.table("risk_legacy.loans"),
-    spark.table("risk_platform.loans"),
-    keys=["contract_id", "snapshot_date"],
-    attributes=["balance", "status"],
-    report_mode="differences_only",
-) as reports:
-    reports.rows.orderBy("contract_id", "snapshot_date").show()
-    reports.attributes.show(truncate=False)
-```
-
-Consume or write both results inside the block. The engine releases the shared cache when the block exits. The caller retains its Spark session.
-
-To validate or run a YAML job in Jupyter with the same session, call `run`.
-
-```python
-from datetime import date
 from reconciliation import run
 
-print(run(spark, "examples/loans.yaml", dry_run=True))
-path = run(spark, "examples/loans.yaml", parameters={"as_of": date(2025, 3, 31)}, run_id="march")
+path = run(spark, "samples/configs/t_agr_cred.yaml", output="./recon-output", run_id="notebook")
+spark.read.parquet(path + "/recon_attributes").orderBy("agr_cred_id", "attribute_name").show(truncate=False)
 ```
 
-For a configuration-only check, `load_config("examples/loans.yaml")` validates the YAML without a Spark session. Runtime validation checks the actual source schemas and key values.
-
-For YARN cluster mode, provide PyYAML in the driver environment and ship the inputs together:
+In YARN cluster mode, install PyYAML in the driver environment, ship the configuration and use an HDFS output path.
 
 ```bash
-spark-submit --master yarn --deploy-mode cluster \
-  --files examples/loans.yaml,examples/legacy.sql,examples/platform.sql \
-  reconciliation.py --config loans.yaml --output hdfs:///user/me/reconciliation
+spark-submit --master yarn --deploy-mode cluster --files samples/configs/t_agr_cred.yaml \
+  reconciliation.py --config t_agr_cred.yaml --output hdfs:///user/me/recon-output
 ```
 
-## Verification
-
-Run `python -m pytest -q`. The suite covers YAML syntax and policies, snapshot parameters, generated SQL, key diagnostics on both sides, typed comparisons, empty inputs and Parquet publication.
+Run the test suite from this directory with `python -m pytest -q`.

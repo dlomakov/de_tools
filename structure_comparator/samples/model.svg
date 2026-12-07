@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1860" height="955" viewBox="0 0 1860 955" role="img" aria-labelledby="title description">
+<title id="title">Credit portfolio — logical data model</title>
+<desc id="description">Ten tables for the production and shadow portfolios. Arrows run from a parent entity to its dependent rows. Loan and collateral contracts are linked through a versioned allocation table.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L9 4L0 8Z" fill="#435e70"/></marker></defs>
+<rect width="1860" height="955" fill="#f3f6f7"/>
+<text x="40" y="64" font-family="DejaVu Sans,Arial,sans-serif" font-size="51" font-weight="bold" fill="#142d40">Credit portfolio</text>
+<text x="41" y="104" font-family="DejaVu Sans,Arial,sans-serif" font-size="24" font-weight="normal" fill="#365362">Logical data model for the L2P parallel run</text>
+<text x="1250" y="61" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="bold" fill="#426171">PRODUCTION  /  SHADOW</text>
+<text x="1250" y="96" font-family="DejaVu Sans Mono,monospace" font-size="20" font-weight="normal" fill="#203748">cred_port_lp  /  cred_port_lp_shadow</text>
+<path d="M392 252 H460" fill="none" stroke="#435e70" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M855 252 H942" fill="none" stroke="#435e70" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M1454 252 H1379" fill="none" stroke="#435e70" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M660 352 V412" fill="none" stroke="#435e70" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M212 412 H1652" fill="none" stroke="#435e70" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M212 412 V456" fill="none" stroke="#435e70" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M572 412 V456" fill="none" stroke="#435e70" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M932 412 V456" fill="none" stroke="#435e70" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M1292 412 V456" fill="none" stroke="#435e70" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M1652 412 V456" fill="none" stroke="#435e70" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M1472 758 V725" fill="none" stroke="#435e70" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1292 725 H1652" fill="none" stroke="#435e70" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1292 725 V691" fill="none" stroke="#435e70" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M1652 725 V691" fill="none" stroke="#435e70" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="40" y="150" width="352" height="202" rx="14" fill="white" stroke="#c4d2d7"/>
+<rect x="41" y="167" width="5" height="50" rx="2" fill="#926018" stroke="none"/>
+<text x="57" y="177" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="bold" fill="#926018">REFERENCE · Product</text>
+<text x="57" y="206" font-family="DejaVu Sans Mono,monospace" font-size="19" font-weight="bold" fill="#203748">t_xref_agr_prod</text>
+<path d="M57 222h318" stroke="#d7e1e4"/>
+<text x="57" y="247" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="bold" fill="#536e7c">PK</text>
+<text x="92" y="247" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">agr_cred_prod_id</text>
+<text x="57" y="270" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="bold" fill="#536e7c">BK</text>
+<text x="92" y="270" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">agr_prod_code</text>
+<text x="92" y="293" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">agr_prod_name</text>
+<rect x="465" y="150" width="390" height="202" rx="14" fill="white" stroke="#c4d2d7"/>
+<rect x="466" y="167" width="5" height="50" rx="2" fill="#087365" stroke="none"/>
+<text x="482" y="177" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="bold" fill="#087365">SNAPSHOT · Loan contract</text>
+<text x="482" y="206" font-family="DejaVu Sans Mono,monospace" font-size="19" font-weight="bold" fill="#203748">t_agr_cred</text>
+<path d="M482 222h356" stroke="#d7e1e4"/>
+<text x="482" y="247" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="bold" fill="#536e7c">PK</text>
+<text x="517" y="247" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">agr_cred_id, report_dt</text>
+<text x="482" y="270" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="bold" fill="#536e7c">FK</text>
+<text x="517" y="270" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">agr_cred_prod_id</text>
+<text x="517" y="293" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">total_bal_amt</text>
+<text x="517" y="316" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">total_offbal_amt</text>
+<rect x="947" y="150" width="428" height="202" rx="14" fill="white" stroke="#c4d2d7"/>
+<rect x="948" y="167" width="5" height="50" rx="2" fill="#70499f" stroke="none"/>
+<text x="964" y="177" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="bold" fill="#70499f">SCD2 BRIDGE · Allocation</text>
+<text x="964" y="206" font-family="DejaVu Sans Mono,monospace" font-size="19" font-weight="bold" fill="#203748">t_agr_cred_x_agr_collat</text>
+<path d="M964 222h394" stroke="#d7e1e4"/>
+<text x="964" y="247" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="bold" fill="#536e7c">PK</text>
+<text x="999" y="247" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">agr_cred_id, agr_collat_id,</text>
+<text x="999" y="270" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">start_dt</text>
+<text x="964" y="293" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="bold" fill="#536e7c">FK</text>
+<text x="999" y="293" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">both contract IDs</text>
+<text x="999" y="316" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">alloc_collat_offbal_amt</text>
+<rect x="1454" y="150" width="366" height="202" rx="14" fill="white" stroke="#c4d2d7"/>
+<rect x="1455" y="167" width="5" height="50" rx="2" fill="#70499f" stroke="none"/>
+<text x="1471" y="177" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="bold" fill="#70499f">SCD2 · Collateral contract</text>
+<text x="1471" y="206" font-family="DejaVu Sans Mono,monospace" font-size="19" font-weight="bold" fill="#203748">t_agr_collat</text>
+<path d="M1471 222h332" stroke="#d7e1e4"/>
+<text x="1471" y="247" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="bold" fill="#536e7c">PK</text>
+<text x="1506" y="247" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">agr_collat_id, start_dt</text>
+<text x="1506" y="270" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">end_dt</text>
+<text x="1506" y="293" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">collat_offbal_amt</text>
+<rect x="40" y="460" width="344" height="227" rx="14" fill="white" stroke="#c4d2d7"/>
+<rect x="41" y="477" width="5" height="50" rx="2" fill="#087365" stroke="none"/>
+<text x="57" y="487" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="bold" fill="#087365">SNAPSHOT · Account balance</text>
+<text x="57" y="516" font-family="DejaVu Sans Mono,monospace" font-size="19" font-weight="bold" fill="#203748">t_agr_cred_acc</text>
+<path d="M57 532h310" stroke="#d7e1e4"/>
+<text x="57" y="557" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="bold" fill="#536e7c">PK</text>
+<text x="92" y="557" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">agr_cred_id, acc_num,</text>
+<text x="92" y="580" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">acc_type_code, report_dt</text>
+<text x="92" y="603" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">acc_amt</text>
+<rect x="400" y="460" width="344" height="227" rx="14" fill="white" stroke="#c4d2d7"/>
+<rect x="401" y="477" width="5" height="50" rx="2" fill="#70499f" stroke="none"/>
+<text x="417" y="487" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="bold" fill="#70499f">INTERVAL · Overdue episode</text>
+<text x="417" y="516" font-family="DejaVu Sans Mono,monospace" font-size="19" font-weight="bold" fill="#203748">t_agr_cred_overdue</text>
+<path d="M417 532h310" stroke="#d7e1e4"/>
+<text x="417" y="557" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="bold" fill="#536e7c">PK</text>
+<text x="452" y="557" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">agr_cred_id,</text>
+<text x="452" y="580" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">agr_cred_ovr_type_code,</text>
+<text x="452" y="603" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">agr_cred_ovr_start_dt</text>
+<text x="452" y="626" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">agr_cred_ovr_end_dt</text>
+<rect x="760" y="460" width="344" height="227" rx="14" fill="white" stroke="#c4d2d7"/>
+<rect x="761" y="477" width="5" height="50" rx="2" fill="#345c99" stroke="none"/>
+<text x="777" y="487" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="bold" fill="#345c99">FACT · Restructuring</text>
+<text x="777" y="516" font-family="DejaVu Sans Mono,monospace" font-size="19" font-weight="bold" fill="#203748">t_agr_cred_restruct</text>
+<path d="M777 532h310" stroke="#d7e1e4"/>
+<text x="777" y="557" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="bold" fill="#536e7c">PK</text>
+<text x="812" y="557" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">agr_cred_id, restruct_dt</text>
+<text x="812" y="580" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">restruct_default_flag</text>
+<rect x="1120" y="460" width="344" height="227" rx="14" fill="white" stroke="#c4d2d7"/>
+<rect x="1121" y="477" width="5" height="50" rx="2" fill="#345c99" stroke="none"/>
+<text x="1137" y="487" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="bold" fill="#345c99">FACT · Posted operation</text>
+<text x="1137" y="516" font-family="DejaVu Sans Mono,monospace" font-size="19" font-weight="bold" fill="#203748">t_fact_oper</text>
+<path d="M1137 532h310" stroke="#d7e1e4"/>
+<text x="1137" y="557" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="bold" fill="#536e7c">PK</text>
+<text x="1172" y="557" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">agr_cred_id, oper_id,</text>
+<text x="1172" y="580" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">acc_type_code, inc_flag</text>
+<text x="1137" y="603" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="bold" fill="#536e7c">FK</text>
+<text x="1172" y="603" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">oper_type_id</text>
+<text x="1172" y="626" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">oper_dttm, oper_amt</text>
+<rect x="1480" y="460" width="344" height="227" rx="14" fill="white" stroke="#c4d2d7"/>
+<rect x="1481" y="477" width="5" height="50" rx="2" fill="#70499f" stroke="none"/>
+<text x="1497" y="487" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="bold" fill="#70499f">SCD2 · Scheduled operation</text>
+<text x="1497" y="516" font-family="DejaVu Sans Mono,monospace" font-size="19" font-weight="bold" fill="#203748">t_plan_oper</text>
+<path d="M1497 532h310" stroke="#d7e1e4"/>
+<text x="1497" y="557" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="bold" fill="#536e7c">PK</text>
+<text x="1532" y="557" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">agr_cred_id, plan_oper_id,</text>
+<text x="1532" y="580" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">acc_type_code, inc_flag,</text>
+<text x="1532" y="603" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">start_dt</text>
+<text x="1497" y="626" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="bold" fill="#536e7c">FK</text>
+<text x="1532" y="626" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">oper_type_id</text>
+<text x="1532" y="649" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">plan_oper_amt</text>
+<rect x="1269" y="758" width="406" height="156" rx="14" fill="white" stroke="#c4d2d7"/>
+<rect x="1270" y="775" width="5" height="50" rx="2" fill="#926018" stroke="none"/>
+<text x="1286" y="785" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="bold" fill="#926018">REFERENCE · Operation type</text>
+<text x="1286" y="814" font-family="DejaVu Sans Mono,monospace" font-size="19" font-weight="bold" fill="#203748">t_xref_oper_type</text>
+<path d="M1286 830h372" stroke="#d7e1e4"/>
+<text x="1286" y="855" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="bold" fill="#536e7c">PK</text>
+<text x="1321" y="855" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">oper_type_id</text>
+<text x="1286" y="878" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="bold" fill="#536e7c">BK</text>
+<text x="1321" y="878" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">oper_type_code</text>
+<text x="1321" y="901" font-family="DejaVu Sans Mono,monospace" font-size="16" font-weight="normal" fill="#203748">oper_type_name</text>
+<text x="41" y="796" font-family="DejaVu Sans,Arial,sans-serif" font-size="22" font-weight="bold" fill="#203748">Reading the model</text>
+<text x="41" y="835" font-family="DejaVu Sans,Arial,sans-serif" font-size="20" font-weight="normal" fill="#203748">Arrows point from a parent business entity to zero or more dependent rows.</text>
+<text x="41" y="867" font-family="DejaVu Sans,Arial,sans-serif" font-size="20" font-weight="normal" fill="#203748">PK identifies one stored row. BK is a stable lookup code shared by both systems.</text>
+<text x="41" y="899" font-family="DejaVu Sans,Arial,sans-serif" font-size="20" font-weight="normal" fill="#203748">Snapshots align on report_dt. Versioned records use [start_dt, end_dt).</text>
+</svg>
