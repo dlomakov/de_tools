@@ -1,5 +1,3 @@
--- Run once in an empty sample catalog.
-
 CREATE DATABASE cred_port_lp;
 
 CREATE DATABASE cred_port_lp_shadow;
