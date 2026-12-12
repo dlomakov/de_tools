@@ -1,6 +1,6 @@
 # Structure Comparator
 
-Compare production and shadow Hive tables before switching a credit portfolio pipeline to the new platform. Each table pair gets three results.
+Compare two Hive tables or a list of table pairs in one Spark application. Each pair gets three independent results.
 
 | Check | What it compares |
 | --- | --- |
@@ -10,16 +10,17 @@ Compare production and shadow Hive tables before switching a credit portfolio pi
 
 ## Load the credit portfolio sample
 
-Run from `structure_comparator/`. The sample creates its own production and shadow tables in `cred_port_lp_schema` and `cred_port_lp_shadow_schema`. The suffix lets these tables coexist with the data reconciliation sample in one Hive metastore. Choose unused demo databases and a new directory for the two tables that share Parquet files.
+Run from `structure_comparator/` in a fresh Hive catalog. Both tools use `cred_port_lp` and `cred_port_lp_shadow`. Use a separate catalog for each sample because this one includes deliberate schema differences. The diagram shows the reference schema.
 
-[Portfolio model](samples/model.svg) · [PNG](samples/model.png) · [DDL](samples/01_create.hql) · [Inserts](samples/02_seed.hql) · [Table pairs](samples/pairs.tsv)
+[Portfolio model (PNG)](samples/model.png) · [DDL](samples/01_create.hql) · [Inserts](samples/02_seed.hql) · [Table pairs](samples/pairs.tsv)
 
 ```bash
-spark-sql --hivevar case_root="file://$PWD/schema-case-files" -f samples/01_create.hql &&
-spark-sql -f samples/02_seed.hql
+CASE_ROOT="file://$PWD/schema-case-files"
+spark-sql --hivevar case_root="$CASE_ROOT" -f samples/01_create.hql &&
+spark-sql --hivevar case_root="$CASE_ROOT" -f samples/02_seed.hql
 ```
 
-For YARN, set `case_root` to an HDFS URI accessible to the driver and executors.
+Choose a new directory for `case_root` and use the same path for both commands. For YARN, use an HDFS URI. The seed script writes the planned-operation files directly into the shadow partition to reproduce a physical type mismatch.
 
 ## Build and run
 
@@ -41,22 +42,22 @@ For a single pair, replace `--pairs-file samples/pairs.tsv` with the two qualifi
 
 ## Expected results
 
-The manifest covers all eight portfolio tables, plus two variations on their fields to exercise array element types and partition order. The DDL also creates both dictionaries. The strict batch returns **1 PASS, 8 FAIL and 1 ERROR** and exits with code **2**.
+The manifest compares the eight portfolio tables and two dictionaries once each. The reference schema partitions both daily snapshots by `(report_dt, src_sys_id)`. Source IDs are strings, `'1'` in production and `'2'` in shadow. Partition values can differ while the key definitions match.
 
-| Table | Deliberate change in shadow | Hive | Partitions | Parquet |
+| Table | Sample condition | Hive | Partitions | Parquet |
 | --- | --- | --- | --- | --- |
-| `t_agr_collat` | Matching collateral schema | PASS | PASS | PASS |
-| `t_agr_cred_x_agr_collat` | Extra `collat_offbal_amt` beside the allocated amount | FAIL | PASS | FAIL |
+| `t_agr_cred` | Matching contract schemas | PASS | PASS | PASS |
+| `t_agr_cred_x_agr_collat` | Shadow adds `collat_offbal_amt` beside the allocated amount | FAIL | PASS | FAIL |
 | `t_fact_oper` | `inc_flag` changes from INT to BIGINT | FAIL | PASS | FAIL |
-| `t_agr_cred_acc` | `acc_amt` changes from DECIMAL(18,4) to DECIMAL(20,2) | FAIL | PASS | FAIL |
-| `t_agr_cred_restruct` | Program and type exchange positions | FAIL | PASS | FAIL |
-| `t_fact_oper_array` | In this variation, `inc_flag` changes from ARRAY&lt;INT&gt; to ARRAY&lt;STRING&gt; | FAIL | PASS | FAIL |
-| `t_agr_cred` | Partition `report_dt` is renamed to `snapshot_dt` | PASS | FAIL | PASS |
-| `t_agr_cred_acc_part_order` | The two partition columns `report_dt` and `acc_type_code` exchange positions | PASS | FAIL | PASS |
+| `t_agr_collat` | `collat_offbal_amt` changes from DECIMAL(18,4) to DECIMAL(20,2) | FAIL | PASS | FAIL |
+| `t_agr_cred_restruct` | Restructuring program and type exchange positions | FAIL | PASS | FAIL |
+| `t_xref_agr_prod` | `allowed_term_months` changes from ARRAY&lt;INT&gt; to ARRAY&lt;STRING&gt; | FAIL | PASS | FAIL |
+| `t_xref_oper_type` | Only shadow partitions the operation dictionary by `src_sys_id` | PASS | FAIL | PASS |
+| `t_agr_cred_acc` | Shadow reverses the order of `report_dt` and `src_sys_id` | PASS | FAIL | PASS |
 | `t_plan_oper` | Both catalogs declare `inc_flag INT`. Shadow files contain INT64. | PASS | PASS | FAIL |
-| `t_agr_cred_overdue` | Shadow table is missing | ERROR | ERROR | ERROR |
+| `t_agr_cred_overdue` | Shadow table is intentionally absent | ERROR | ERROR | ERROR |
 
-For the physical-only case, the inserts write through `t_plan_oper_bigint_files`. The shadow catalog entry for `t_plan_oper` points to those same files. Inspect both catalog checks and the footer check in one run.
+The strict batch returns **1 PASS, 8 FAIL and 1 ERROR** and exits with code **2**.
 
 ## Jupyter or spark-shell
 
@@ -64,10 +65,10 @@ Load the [Scala object](src/main/scala/StructureComparator.scala) in the session
 
 ```scala
 val code = StructureComparator.main(
-  "cred_port_lp_schema.t_plan_oper",
-  "cred_port_lp_shadow_schema.t_plan_oper",
+  "cred_port_lp.t_plan_oper",
+  "cred_port_lp_shadow.t_plan_oper",
   Some(spark)
 )
 ```
 
-This pair returns 1. For a batch, pass a `Seq[(String, String)]` and `Some(spark)`. With no supplied session the comparator reuses an active or default session, or creates one and stops it after the run. The two-argument CLI-style entry point is also available as `StructureComparator.main(Array("cred_port_lp_schema.t_plan_oper", "cred_port_lp_shadow_schema.t_plan_oper"))`.
+This pair returns 1. For a batch, pass a `Seq[(String, String)]` and `Some(spark)`. With no supplied session the comparator reuses an active or default session, or creates one and stops it after the run. The two-argument CLI-style entry point is also available as `StructureComparator.main(Array("cred_port_lp.t_plan_oper", "cred_port_lp_shadow.t_plan_oper"))`.

@@ -1,18 +1,22 @@
 # Data Reconciliation
 
-Compare the credit portfolio in `cred_port_lp` with the parallel run in `cred_port_lp_shadow`. Both tracks use identical Hive table definitions. The sample contains different balances, source-specific lookup IDs and contracts present on only one side.
+Compare two Spark datasets by business key. The row report identifies missing and changed records. The attribute report shows which fields differ and their values on each side.
 
 ## Load the credit portfolio sample
 
-Run from `data_reconciliation/` with Spark 3.5.x, Java 17 and Python 3.10+. Use an empty demo catalog for these database names and run the inserts once. Both snapshots contain the reporting partition `2026-12-06`.
+Run from `data_reconciliation/` with Spark 3.5.x, Java 17 and Python 3.10+. Use a fresh Hive catalog separate from the Structure Comparator sample. Run the inserts once. The sample creates ten Parquet tables in each of `cred_port_lp` and `cred_port_lp_shadow` with identical schemas. Both daily snapshots contain one reporting date, `2026-12-06`.
 
-[Portfolio model](samples/model.svg) · [PNG](samples/model.png) · [DDL](samples/01_create.hql) · [Inserts](samples/02_seed.hql) · [Business views](samples/03_business_views.hql) · [Article queries](samples/04_article_queries.hql)
+[Portfolio model (PNG)](samples/model.png) · [DDL](samples/01_create.hql) · [Inserts](samples/02_seed.hql) · [Business views](samples/03_business_views.hql) · [Sample queries](samples/04_sample_queries.hql)
 
 ```bash
 spark-sql -f samples/01_create.hql &&
 spark-sql -f samples/02_seed.hql &&
 spark-sql -f samples/03_business_views.hql
 ```
+
+The two snapshots use `(report_dt, src_sys_id)` as partition columns. Posted and scheduled operations, restructurings, collateral agreements and allocations use `src_sys_id` alone. Overdue episodes and both dictionaries are unpartitioned.
+
+The sample selects source `'1'` in `cred_port_lp` and source `'2'` in `cred_port_lp_shadow`. Each relevant YAML file filters its own source partition and excludes `src_sys_id` from the comparison. The business keys retain `report_dt` for snapshots and `start_dt` for versioned rows.
 
 The two dictionaries map local product and operation IDs to stable business codes. Common loan and collateral IDs retain their numeric-string IDs. Shadow-only agreements use UUIDs. The account snapshot uses 20-digit account numbers. The scheduled operations, collateral agreements and allocations have SCD2 versions with half-open validity intervals.
 
@@ -46,7 +50,7 @@ FROM parquet.`./recon-output/run_id=business/recon_attributes`
 ORDER BY agr_cred_id, attribute_name;
 ```
 
-Each row below corresponds to one [sample configuration](samples/configs/). Snapshot jobs filter on the string partition `report_dt`. Versioned jobs compare the complete history, including `start_dt` in the key.
+Each row below corresponds to one [sample configuration](samples/configs/). Versioned jobs compare the complete history.
 
 | Config | Matched equal | Matched different | Production only | Shadow only | Differing fields |
 | --- | ---: | ---: | ---: | ---: | ---: |

@@ -3,7 +3,8 @@
 INSERT INTO TABLE cred_port_lp.t_xref_agr_prod
 SELECT agr_cred_prod_id,
        agr_prod_code,
-       agr_prod_name
+       agr_prod_name,
+       CASE WHEN agr_prod_code = 'TERM_LOAN' THEN array(12, 24, 36) ELSE array(12, 24) END AS allowed_term_months
 FROM (
   SELECT stack(2,
     '14253645', 'TERM_LOAN', 'Term loan',
@@ -14,7 +15,8 @@ FROM (
 INSERT INTO TABLE cred_port_lp_shadow.t_xref_agr_prod
 SELECT agr_cred_prod_id,
        agr_prod_code,
-       agr_prod_name
+       agr_prod_name,
+       CASE WHEN agr_prod_code = 'TERM_LOAN' THEN array(12, 24, 36) ELSE array(12, 24) END AS allowed_term_months
 FROM (
   SELECT stack(2,
     '4f0cf0d1-1b17-4cb0-a121-000000000001', 'TERM_LOAN', 'term loan',
@@ -48,7 +50,7 @@ FROM (
   ) AS (oper_type_id, oper_type_code, oper_type_name)
 ) seed;
 
-INSERT INTO TABLE cred_port_lp.t_agr_cred PARTITION (report_dt='2026-12-06')
+INSERT INTO TABLE cred_port_lp.t_agr_cred PARTITION (report_dt='2026-12-06', src_sys_id='1')
 SELECT agr_cred_id,
        agr_cred_num,
        CAST(agr_cred_sign_dt AS TIMESTAMP) AS agr_cred_sign_dt,
@@ -71,7 +73,7 @@ FROM (
   ) AS (agr_cred_id, agr_cred_num, agr_cred_sign_dt, agr_cred_open_dt, agr_cred_close_dt, agr_cred_expire_dt, agr_cred_rate, customer_id, agr_cred_prod_id, total_bal_amt, total_offbal_amt)
 ) seed;
 
-INSERT INTO TABLE cred_port_lp_shadow.t_agr_cred PARTITION (report_dt='2026-12-06')
+INSERT INTO TABLE cred_port_lp_shadow.t_agr_cred PARTITION (report_dt='2026-12-06', src_sys_id='2')
 SELECT agr_cred_id,
        agr_cred_num,
        CAST(agr_cred_sign_dt AS TIMESTAMP) AS agr_cred_sign_dt,
@@ -94,7 +96,7 @@ FROM (
   ) AS (agr_cred_id, agr_cred_num, agr_cred_sign_dt, agr_cred_open_dt, agr_cred_close_dt, agr_cred_expire_dt, agr_cred_rate, customer_id, agr_cred_prod_id, total_bal_amt, total_offbal_amt)
 ) seed;
 
-INSERT INTO TABLE cred_port_lp.t_agr_cred_acc PARTITION (report_dt='2026-12-06')
+INSERT INTO TABLE cred_port_lp.t_agr_cred_acc PARTITION (report_dt='2026-12-06', src_sys_id='1')
 SELECT agr_cred_id,
        acc_num,
        acc_type_code,
@@ -112,7 +114,7 @@ FROM (
   ) AS (agr_cred_id, acc_num, acc_type_code, acc_amt)
 ) seed;
 
-INSERT INTO TABLE cred_port_lp_shadow.t_agr_cred_acc PARTITION (report_dt='2026-12-06')
+INSERT INTO TABLE cred_port_lp_shadow.t_agr_cred_acc PARTITION (report_dt='2026-12-06', src_sys_id='2')
 SELECT agr_cred_id,
        acc_num,
        acc_type_code,
@@ -130,7 +132,7 @@ FROM (
   ) AS (agr_cred_id, acc_num, acc_type_code, acc_amt)
 ) seed;
 
-INSERT INTO TABLE cred_port_lp.t_fact_oper
+INSERT INTO TABLE cred_port_lp.t_fact_oper PARTITION (src_sys_id='1')
 SELECT agr_cred_id,
        oper_id,
        acc_type_code,
@@ -148,7 +150,7 @@ FROM (
   ) AS (agr_cred_id, oper_id, acc_type_code, inc_flag, oper_type_id, oper_dttm, oper_amt)
 ) seed;
 
-INSERT INTO TABLE cred_port_lp_shadow.t_fact_oper
+INSERT INTO TABLE cred_port_lp_shadow.t_fact_oper PARTITION (src_sys_id='2')
 SELECT agr_cred_id,
        oper_id,
        acc_type_code,
@@ -166,7 +168,7 @@ FROM (
   ) AS (agr_cred_id, oper_id, acc_type_code, inc_flag, oper_type_id, oper_dttm, oper_amt)
 ) seed;
 
-INSERT INTO TABLE cred_port_lp.t_plan_oper
+INSERT INTO TABLE cred_port_lp.t_plan_oper PARTITION (src_sys_id='1')
 SELECT agr_cred_id,
        plan_oper_id,
        acc_type_code,
@@ -185,7 +187,7 @@ FROM (
   ) AS (agr_cred_id, plan_oper_id, acc_type_code, inc_flag, oper_type_id, plan_oper_dttm, plan_oper_amt, start_dt, end_dt)
 ) seed;
 
-INSERT INTO TABLE cred_port_lp_shadow.t_plan_oper
+INSERT INTO TABLE cred_port_lp_shadow.t_plan_oper PARTITION (src_sys_id='2')
 SELECT agr_cred_id,
        plan_oper_id,
        acc_type_code,
@@ -230,7 +232,7 @@ FROM (
   ) AS (agr_cred_id, agr_cred_ovr_type_code, agr_cred_ovr_start_dt, agr_cred_ovr_end_dt)
 ) seed;
 
-INSERT INTO TABLE cred_port_lp.t_agr_cred_restruct
+INSERT INTO TABLE cred_port_lp.t_agr_cred_restruct PARTITION (src_sys_id='1')
 SELECT agr_cred_id,
        CAST(restruct_dt AS TIMESTAMP) AS restruct_dt,
        CAST(restruct_default_flag AS INT) AS restruct_default_flag,
@@ -242,7 +244,7 @@ FROM (
   ) AS (agr_cred_id, restruct_dt, restruct_default_flag, restruct_programm_code, restruct_type_code)
 ) seed;
 
-INSERT INTO TABLE cred_port_lp_shadow.t_agr_cred_restruct
+INSERT INTO TABLE cred_port_lp_shadow.t_agr_cred_restruct PARTITION (src_sys_id='2')
 SELECT agr_cred_id,
        CAST(restruct_dt AS TIMESTAMP) AS restruct_dt,
        CAST(restruct_default_flag AS INT) AS restruct_default_flag,
@@ -255,7 +257,7 @@ FROM (
   ) AS (agr_cred_id, restruct_dt, restruct_default_flag, restruct_programm_code, restruct_type_code)
 ) seed;
 
-INSERT INTO TABLE cred_port_lp.t_agr_collat
+INSERT INTO TABLE cred_port_lp.t_agr_collat PARTITION (src_sys_id='1')
 SELECT agr_collat_id,
        agr_collat_num,
        CAST(agr_collat_sign_dt AS TIMESTAMP) AS agr_collat_sign_dt,
@@ -275,7 +277,7 @@ FROM (
   ) AS (agr_collat_id, agr_collat_num, agr_collat_sign_dt, agr_collat_open_dt, agr_collat_close_dt, counterparty_id, agr_collat_type_code, collat_offbal_amt, start_dt, end_dt)
 ) seed;
 
-INSERT INTO TABLE cred_port_lp_shadow.t_agr_collat
+INSERT INTO TABLE cred_port_lp_shadow.t_agr_collat PARTITION (src_sys_id='2')
 SELECT agr_collat_id,
        agr_collat_num,
        CAST(agr_collat_sign_dt AS TIMESTAMP) AS agr_collat_sign_dt,
@@ -295,7 +297,7 @@ FROM (
   ) AS (agr_collat_id, agr_collat_num, agr_collat_sign_dt, agr_collat_open_dt, agr_collat_close_dt, counterparty_id, agr_collat_type_code, collat_offbal_amt, start_dt, end_dt)
 ) seed;
 
-INSERT INTO TABLE cred_port_lp.t_agr_cred_x_agr_collat
+INSERT INTO TABLE cred_port_lp.t_agr_cred_x_agr_collat PARTITION (src_sys_id='1')
 SELECT agr_cred_id,
        agr_collat_id,
        CAST(alloc_collat_offbal_amt AS DECIMAL(18,4)) AS alloc_collat_offbal_amt,
@@ -312,7 +314,7 @@ FROM (
   ) AS (agr_cred_id, agr_collat_id, alloc_collat_offbal_amt, start_dt, end_dt)
 ) seed;
 
-INSERT INTO TABLE cred_port_lp_shadow.t_agr_cred_x_agr_collat
+INSERT INTO TABLE cred_port_lp_shadow.t_agr_cred_x_agr_collat PARTITION (src_sys_id='2')
 SELECT agr_cred_id,
        agr_collat_id,
        CAST(alloc_collat_offbal_amt AS DECIMAL(18,4)) AS alloc_collat_offbal_amt,

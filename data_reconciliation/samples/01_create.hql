@@ -1,4 +1,4 @@
--- Use an empty, isolated Hive metastore and warehouse. Run once.
+-- Run once in an empty sample catalog.
 
 CREATE DATABASE cred_port_lp;
 
@@ -7,7 +7,8 @@ CREATE DATABASE cred_port_lp_shadow;
 CREATE TABLE cred_port_lp.t_xref_agr_prod (
   agr_cred_prod_id STRING,
   agr_prod_code STRING,
-  agr_prod_name STRING
+  agr_prod_name STRING,
+  allowed_term_months ARRAY<INT>
 )
 STORED AS PARQUET;
 
@@ -35,7 +36,7 @@ CREATE TABLE cred_port_lp.t_agr_cred (
   total_bal_amt DECIMAL(18,4),
   total_offbal_amt DECIMAL(18,4)
 )
-PARTITIONED BY (report_dt STRING)
+PARTITIONED BY (report_dt STRING, src_sys_id STRING)
 STORED AS PARQUET;
 
 CREATE TABLE cred_port_lp_shadow.t_agr_cred LIKE cred_port_lp.t_agr_cred;
@@ -46,7 +47,7 @@ CREATE TABLE cred_port_lp.t_agr_cred_acc (
   acc_type_code STRING,
   acc_amt DECIMAL(18,4)
 )
-PARTITIONED BY (report_dt STRING)
+PARTITIONED BY (report_dt STRING, src_sys_id STRING)
 STORED AS PARQUET;
 
 CREATE TABLE cred_port_lp_shadow.t_agr_cred_acc LIKE cred_port_lp.t_agr_cred_acc;
@@ -60,6 +61,7 @@ CREATE TABLE cred_port_lp.t_fact_oper (
   oper_dttm TIMESTAMP,
   oper_amt DECIMAL(18,4)
 )
+PARTITIONED BY (src_sys_id STRING)
 STORED AS PARQUET;
 
 CREATE TABLE cred_port_lp_shadow.t_fact_oper LIKE cred_port_lp.t_fact_oper;
@@ -75,6 +77,7 @@ CREATE TABLE cred_port_lp.t_plan_oper (
   start_dt TIMESTAMP,
   end_dt TIMESTAMP
 )
+PARTITIONED BY (src_sys_id STRING)
 STORED AS PARQUET;
 
 CREATE TABLE cred_port_lp_shadow.t_plan_oper LIKE cred_port_lp.t_plan_oper;
@@ -96,6 +99,7 @@ CREATE TABLE cred_port_lp.t_agr_cred_restruct (
   restruct_programm_code STRING,
   restruct_type_code STRING
 )
+PARTITIONED BY (src_sys_id STRING)
 STORED AS PARQUET;
 
 CREATE TABLE cred_port_lp_shadow.t_agr_cred_restruct LIKE cred_port_lp.t_agr_cred_restruct;
@@ -112,6 +116,7 @@ CREATE TABLE cred_port_lp.t_agr_collat (
   start_dt TIMESTAMP,
   end_dt TIMESTAMP
 )
+PARTITIONED BY (src_sys_id STRING)
 STORED AS PARQUET;
 
 CREATE TABLE cred_port_lp_shadow.t_agr_collat LIKE cred_port_lp.t_agr_collat;
@@ -123,6 +128,7 @@ CREATE TABLE cred_port_lp.t_agr_cred_x_agr_collat (
   start_dt TIMESTAMP,
   end_dt TIMESTAMP
 )
+PARTITIONED BY (src_sys_id STRING)
 STORED AS PARQUET;
 
 CREATE TABLE cred_port_lp_shadow.t_agr_cred_x_agr_collat LIKE cred_port_lp.t_agr_cred_x_agr_collat;

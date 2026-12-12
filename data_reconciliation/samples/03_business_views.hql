@@ -12,7 +12,8 @@ SELECT f.agr_cred_id,
        COALESCE(d.agr_prod_code, CONCAT('UNMAPPED:', f.agr_cred_prod_id)) AS agr_prod_code,
        f.total_bal_amt,
        f.total_offbal_amt,
-       f.report_dt
+       f.report_dt,
+       f.src_sys_id
 FROM cred_port_lp.t_agr_cred f
 LEFT JOIN cred_port_lp.t_xref_agr_prod d ON f.agr_cred_prod_id = d.agr_cred_prod_id;
 
@@ -23,7 +24,8 @@ SELECT f.agr_cred_id,
        f.inc_flag,
        COALESCE(d.oper_type_code, CONCAT('UNMAPPED:', f.oper_type_id)) AS oper_type_code,
        f.oper_dttm,
-       f.oper_amt
+       f.oper_amt,
+       f.src_sys_id
 FROM cred_port_lp.t_fact_oper f
 LEFT JOIN cred_port_lp.t_xref_oper_type d ON f.oper_type_id = d.oper_type_id;
 
@@ -36,7 +38,8 @@ SELECT f.agr_cred_id,
        f.plan_oper_dttm,
        f.plan_oper_amt,
        f.start_dt,
-       f.end_dt
+       f.end_dt,
+       f.src_sys_id
 FROM cred_port_lp.t_plan_oper f
 LEFT JOIN cred_port_lp.t_xref_oper_type d ON f.oper_type_id = d.oper_type_id;
 
@@ -52,7 +55,8 @@ SELECT f.agr_cred_id,
        COALESCE(d.agr_prod_code, CONCAT('UNMAPPED:', f.agr_cred_prod_id)) AS agr_prod_code,
        f.total_bal_amt,
        f.total_offbal_amt,
-       f.report_dt
+       f.report_dt,
+       f.src_sys_id
 FROM cred_port_lp_shadow.t_agr_cred f
 LEFT JOIN cred_port_lp_shadow.t_xref_agr_prod d ON f.agr_cred_prod_id = d.agr_cred_prod_id;
 
@@ -63,7 +67,8 @@ SELECT f.agr_cred_id,
        f.inc_flag,
        COALESCE(d.oper_type_code, CONCAT('UNMAPPED:', f.oper_type_id)) AS oper_type_code,
        f.oper_dttm,
-       f.oper_amt
+       f.oper_amt,
+       f.src_sys_id
 FROM cred_port_lp_shadow.t_fact_oper f
 LEFT JOIN cred_port_lp_shadow.t_xref_oper_type d ON f.oper_type_id = d.oper_type_id;
 
@@ -76,6 +81,7 @@ SELECT f.agr_cred_id,
        f.plan_oper_dttm,
        f.plan_oper_amt,
        f.start_dt,
-       f.end_dt
+       f.end_dt,
+       f.src_sys_id
 FROM cred_port_lp_shadow.t_plan_oper f
 LEFT JOIN cred_port_lp_shadow.t_xref_oper_type d ON f.oper_type_id = d.oper_type_id;
