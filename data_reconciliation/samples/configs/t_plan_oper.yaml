@@ -4,7 +4,12 @@ reconciliation:
   left:
     type: view
     name: cred_port_lp.v_plan_oper_business
+    filter: src_sys_id = '1'
   right:
     type: view
     name: cred_port_lp_shadow.v_plan_oper_business
+    filter: src_sys_id = '2'
   keys: [agr_cred_id, plan_oper_id, acc_type_code, inc_flag, start_dt]
+  attributes:
+    mode: auto
+    exclude: [src_sys_id]
