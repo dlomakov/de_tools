@@ -42,7 +42,6 @@ object StructureComparator {
   def main(args: Array[String]): Unit = {
     val existing = currentSession
     val code = executeArgs(args, existing)
-    // Keep an interactive JVM with a borrowed session alive after errors.
     if (code != 0 && existing.isEmpty) sys.exit(code)
   }
 
@@ -283,7 +282,6 @@ object StructureComparator {
     ()
   }
 
-  // Compatibility entry points for callers of the original standalone utility.
   def getPartitionColumns(spark: SparkSession, table: String): Map[String, String] =
     metadata(spark, table).partitionSchema.fields.map(f =>
       f.name.toLowerCase(Locale.ROOT) -> f.dataType.catalogString).toMap
@@ -347,7 +345,6 @@ object StructureComparator {
 
     def visit(path: String, a: Shape, b: Shape): Unit = {
       if (a.kind != b.kind) differences += Difference("TYPE", path, a.kind, b.kind)
-      // Container-specific properties only make sense for matching container types.
       val attributes = if (a.kind == b.kind) a.attributes.keySet ++ b.attributes.keySet
                        else a.attributes.keySet intersect b.attributes.keySet
       attributes.toVector.sorted.foreach { name =>
@@ -388,8 +385,6 @@ object StructureComparator {
 
   case class Variant(schema: Shape, example: String, files: Long)
 
-  // parquet-mr 1.10 (Spark 2.4) exposes OriginalType. Its successor also exposes
-  // richer logical annotations, e.g. timestamp units and isAdjustedToUTC.
   private val logicalTypeMethod = classOf[Type].getMethods.find(_.getName == "getLogicalTypeAnnotation")
 
   private def field(t: Type): Field = {
@@ -412,7 +407,6 @@ object StructureComparator {
 
   def parquetGroup(t: GroupType): Shape = Shape("group", t.getFields.asScala.map(field).toVector)
 
-  /** Read file footers only. Keep one reproducible example path per observed schema. */
   private def scanParquetFiles(roots: Seq[Path], conf: Configuration): Vector[Variant] = {
     val variants = mutable.Map.empty[Shape, Variant]
     def visible(status: FileStatus): Boolean = {
