@@ -5,7 +5,7 @@ CREATE DATABASE cred_port_lp_shadow;
 CREATE TABLE cred_port_lp.t_xref_agr_prod (
   agr_cred_prod_id STRING,
   agr_prod_code STRING,
-  agr_prod_name STRING,
+  agr_prod_name STRING
 )
 PARTITIONED BY (src_sys_id STRING)
 STORED AS PARQUET;
