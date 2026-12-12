@@ -1,5 +1,3 @@
--- Load each statement once after 01_create.hql. Each table needs a real Parquet footer.
-
 INSERT INTO TABLE cred_port_lp.t_xref_agr_prod
 SELECT '14253645', 'TERM_LOAN', 'Term loan', array(12, 24, 36);
 
