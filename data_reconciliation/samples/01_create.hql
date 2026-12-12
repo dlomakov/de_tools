@@ -1,5 +1,3 @@
--- Run once in an empty sample catalog.
-
 CREATE DATABASE cred_port_lp;
 
 CREATE DATABASE cred_port_lp_shadow;
@@ -8,8 +6,8 @@ CREATE TABLE cred_port_lp.t_xref_agr_prod (
   agr_cred_prod_id STRING,
   agr_prod_code STRING,
   agr_prod_name STRING,
-  allowed_term_months ARRAY<INT>
 )
+PARTITIONED BY (src_sys_id STRING)
 STORED AS PARQUET;
 
 CREATE TABLE cred_port_lp_shadow.t_xref_agr_prod LIKE cred_port_lp.t_xref_agr_prod;
@@ -19,6 +17,7 @@ CREATE TABLE cred_port_lp.t_xref_oper_type (
   oper_type_code STRING,
   oper_type_name STRING
 )
+PARTITIONED BY (src_sys_id STRING)
 STORED AS PARQUET;
 
 CREATE TABLE cred_port_lp_shadow.t_xref_oper_type LIKE cred_port_lp.t_xref_oper_type;
