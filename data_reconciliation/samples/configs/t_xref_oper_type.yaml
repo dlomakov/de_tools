@@ -1,12 +1,16 @@
 version: 1
 reconciliation:
   name: t_xref_oper_type
+  parameters:
+    shadow_src: '2'
   left:
     type: table
     name: cred_port_lp.t_xref_oper_type
+    filter: src_sys_id = '1'
   right:
     type: table
     name: cred_port_lp_shadow.t_xref_oper_type
+    filter: src_sys_id = :shadow_src
   keys: [oper_type_code]
   attributes:
     mode: explicit

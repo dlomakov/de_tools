@@ -1,89 +1,135 @@
 # Data Reconciliation
 
-Compare two Spark datasets by business key. The row report identifies missing and changed records. The attribute report shows which fields differ and their values on each side.
+Compare two Spark tables, views or SQL queries by business key. The row report shows which records exist on each side. The attribute report identifies changed fields and shows both values.
 
-## Load the credit portfolio sample
+[Credit portfolio model](samples/model.png) · [DDL](samples/01_create.hql) · [Data](samples/02_seed.hql) · [Business views](samples/03_business_views.hql) · [Queries](samples/04_sample_queries.hql) · [YAML jobs](samples/configs/)
 
-Run from `data_reconciliation/` with Spark 3.5.x, Java 17 and Python 3.10+. Use a fresh Hive catalog separate from the Structure Comparator sample. Run the inserts once. The sample creates ten Parquet tables in each of `cred_port_lp` and `cred_port_lp_shadow` with identical schemas. Both daily snapshots contain one reporting date, `2026-12-06`.
+## Run the sample
 
-[Portfolio model (PNG)](samples/model.png) · [DDL](samples/01_create.hql) · [Inserts](samples/02_seed.hql) · [Business views](samples/03_business_views.hql) · [Sample queries](samples/04_sample_queries.hql)
+Use Spark 3.5.x with Hive support, Java 17 and Python 3.10+. Start in `data_reconciliation/` with an empty test catalog. Structure Comparator uses the same database names with different schemas. Keep the samples in separate catalogs. Use the same session time zone for loading and comparing timestamps.
 
 ```bash
+python -m pip install -e '.[test]'
 spark-sql -f samples/01_create.hql &&
 spark-sql -f samples/02_seed.hql &&
 spark-sql -f samples/03_business_views.hql
 ```
 
-The two snapshots use `(report_dt, src_sys_id)` as partition columns. Posted and scheduled operations, restructurings, collateral agreements and allocations use `src_sys_id` alone. Overdue episodes and both dictionaries are unpartitioned.
-
-The sample selects source `'1'` in `cred_port_lp` and source `'2'` in `cred_port_lp_shadow`. Each relevant YAML file filters its own source partition and excludes `src_sys_id` from the comparison. The business keys retain `report_dt` for snapshots and `start_dt` for versioned rows.
-
-The two dictionaries map local product and operation IDs to stable business codes. Common loan and collateral IDs retain their numeric-string IDs. Shadow-only agreements use UUIDs. The account snapshot uses 20-digit account numbers. The scheduled operations, collateral agreements and allocations have SCD2 versions with half-open validity intervals.
-
-## Compare loan contracts
-
-Install the driver dependencies with `python -m pip install -e '.[test]'`. Run the same loan snapshot with raw product IDs and with resolved product codes.
+Run the inserts once. The sample contains 291 production rows and 364 shadow rows across ten tables per database. The snapshot date is `2026-11-30`.
 
 ```bash
 spark-submit reconciliation.py --config samples/configs/t_agr_cred_raw.yaml --output ./recon-output --run-id raw
 spark-submit reconciliation.py --config samples/configs/t_agr_cred.yaml --output ./recon-output --run-id business
 ```
 
-Five loans exist on both sides. One additional loan appears in production and one in shadow. The raw comparison reports nine differing fields across the five matched loans. Resolving product codes leaves five differing fields across four loans.
+The first job finds eight field differences across four common loans. The second resolves product IDs to business codes. Four balance differences remain. Two additional loans appear only in shadow.
 
-| Loan ID | Production balance | Shadow balance | Shadow − production | Product after lookup |
-| --- | ---: | ---: | ---: | --- |
-| 41000001 | 1000.0000 | 1000.1000 | 0.1000 | TERM_LOAN on both sides |
-| 41000002 | 2000.0000 | 2000.0100 | 0.0100 | CREDIT_LINE on both sides |
-| 41000003 | 300.0000 | 300.0010 | 0.0010 | TERM_LOAN on both sides |
-| 41000004 | 400.0000 | 400.0001 | 0.0001 | TERM_LOAN → CREDIT_LINE |
+## How to read a comparison
 
-Closed loan `41000005` remains in both snapshots with zero balance. Its raw product IDs differ, but both resolve to TERM_LOAN. The dictionary comparisons preserve case, so `Term loan` and `term loan` are reported as different names for the same product code.
+| Level | What to check | Sample |
+| --- | --- | --- |
+| Input validation | Selected columns and types must agree. Each key must be unique and contain no NULLs. | Loan key `(agr_cred_id, report_dt)` |
+| Key presence | A full outer join classifies keys as `BOTH`, `LEFT_ONLY` or `RIGHT_ONLY`. | Eight common loans and two shadow-only loans |
+| Row equality | Spark compares matched values with `<=>` on their original types. Two NULLs compare equal. | Four equal loans and four with changed balances |
+| Field differences | `STACK` produces one row per reported attribute. Only display values are cast to strings. | Four changed `total_bal_amt` values |
+| Business comparison | Views resolve local IDs or group events at a shared level of detail. | Product codes and daily operation totals |
 
-## How to read the reports
-
-The engine rejects mismatched selected types, duplicate business keys and NULL key components before the join. A full outer join on all key columns yields one row per key in `recon_rows`. Spark SQL compares each matched pair with `<=>` on the original types. `STACK` produces the field-level report, `recon_attributes`. Only its display values are cast to strings. Missing rows appear in the row report.
+Each run writes two Parquet directories under `<output>/run_id=<id>/`. In `recon_rows`, unmatched keys have `comparison_status = 'NOT_APPLICABLE'` and a NULL `mismatch_count`. Only matched keys can produce rows in `recon_attributes`.
 
 ```sql
+SELECT presence_status, comparison_status, COUNT(*) AS loans
+FROM parquet.`./recon-output/run_id=business/recon_rows`
+GROUP BY presence_status, comparison_status;
+
 SELECT agr_cred_id, attribute_name, left_value, right_value
 FROM parquet.`./recon-output/run_id=business/recon_attributes`
 ORDER BY agr_cred_id, attribute_name;
 ```
 
-Each row below corresponds to one [sample configuration](samples/configs/). Versioned jobs compare the complete history.
+## Credit portfolio
 
-| Config | Matched equal | Matched different | Production only | Shadow only | Differing fields |
+### Source selection and keys
+
+Production (`cred_port_lp`) uses source `'1'`. Shadow (`cred_port_lp_shadow`) combines two sources. Its loan snapshot has four fallback loans from source `'1'` and six loans from source `'2'`. The latter include four common loans and two new ones. The seed loads source 2 first, then copies only missing agreements from production. Related account and operation rows follow the selected loan.
+
+- Loan and collateral IDs already reflect `COALESCE(old_id, new_id)`. Common agreements retain numeric strings. New agreements have UUIDs. The sample starts after ID mapping.
+- Both snapshots partition by `(report_dt, src_sys_id)`. Overdue periods are unpartitioned. All other tables partition by `src_sys_id`. Portfolio jobs read both shadow partitions and exclude the technical source ID from equality and business keys.
+- Shadow dictionaries retain **all** entries from both sources, equivalent to `UNION ALL`. IDs are unique, while codes repeat across sources. The business views join on ID and source. An unresolved ID appears as `UNMAPPED:<id>`.
+- Dictionary jobs compare labels by code within one source per side. By default they compare production source 1 with shadow source 2. `OVERDRAFT` exists only in source 1. `Term loan` and `term loan` differ under exact comparison. Selecting shadow source 1 yields three equal products and five equal operation types.
+
+### Amounts and operations
+
+Amounts use exact `DECIMAL(18,4)` equality with no tolerance or rounding. Each difference below appears in the loan balance, the corresponding account, a daily movement and a planned payment.
+
+| Loan ID | Account type | Production balance | Shadow balance | Shadow minus production |
+| --- | --- | ---: | ---: | ---: |
+| `40000004567890` | INTEREST_DUE | 400.0000 | 400.1000 | 0.1000 |
+| `60000006789012` | PRINCIPAL_DUE | 600.0000 | 600.0100 | 0.0100 |
+| `70000007890123` | PRINCIPAL_DUE | 1000.0000 | 1000.0010 | 0.0010 |
+| `80000008901234` | PRINCIPAL_DUE | 650.0000 | 650.0001 | 0.0001 |
+
+The synthetic ledger includes opening draws, accruals, repayments, limit changes and transfers to overdue principal. An increase has `inc_flag = 1`, a decrease has `0`. Signed movements by loan and account type reproduce the snapshot. `LIMIT` contributes to the off-balance amount. The other accounts contribute to the on-balance amount.
+
+**Operation IDs are local.** The event-key job matches the 61 copied legs. It reports 70 production-only and 98 shadow-only legs. The daily job groups by loan, date, account type, direction and operation code, then compares both count and amount. This leaves four amount differences and 28 shadow-only groups. Equal daily totals can hide offsetting changes to individual events.
+
+### Repayment schedules and collateral
+
+Validity intervals use `start_dt <= t AND t < end_dt`. The open-ended version uses `9999-12-31`. The schedule job compares all versions, including superseded ones. A plan ID identifies an installment within a loan. Principal, interest and commission are separate legs.
+
+The sample reconstructs scheduled payments from actual repayments. A missed installment stays in the schedule even when the ledger records a transfer to overdue debt. Future payoff amounts use outstanding principal and accrued interest at the snapshot. They are illustrative and omit future interest accruals.
+
+| Agreement | Revision | Example |
+| --- | --- | --- |
+| `TL-2023-0001` | Settlement on 2025-09-09 | P004 moves from missed principal due on 2024-07-07 to settlement of 300.0000 in overdue principal. |
+| `CL-2023-0002` | Additional draw on 2024-11-26 | The remaining schedule changes. P006 rises from 50.0000 to 100.0000. |
+| `CL-2026-0002` | Rate change on 2026-11-15 | The interest leg of P009 falls from 210.0000 to 200.0000. |
+
+Overdue periods use FIFO and LIFO categories. A NULL end marks an open episode. Collateral history includes a pledge shared between two loans and a loan covered by two guarantees. Active allocations sum to the collateral amount at each version boundary.
+
+## Expected results
+
+Run `spark-sql -f samples/04_sample_queries.hql` to inspect source selection, ID mapping, daily differences and schedule revisions. The table shows default results for each YAML file. Left is production and right is shadow. Field counts exclude unmatched keys.
+
+| Job | Equal | Different | Left only | Right only | Changed fields |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `t_agr_cred_raw` | 0 | 5 | 1 | 1 | 9 |
-| `t_agr_cred` | 1 | 4 | 1 | 1 | 5 |
-| `t_agr_cred_acc` | 3 | 4 | 1 | 1 | 4 |
-| `t_fact_oper` | 4 | 0 | 1 | 1 | 0 |
-| `t_plan_oper` | 2 | 1 | 1 | 1 | 1 |
-| `t_agr_cred_overdue` | 2 | 1 | 0 | 0 | 1 |
+| `t_agr_cred_raw` | 4 | 4 | 0 | 2 | 8 |
+| `t_agr_cred` | 4 | 4 | 0 | 2 | 4 |
+| `t_agr_cred_acc` | 15 | 4 | 0 | 6 | 4 |
+| `t_fact_oper` | 61 | 0 | 70 | 98 | 0 |
+| `t_fact_oper_daily` | 121 | 4 | 0 | 28 | 4 |
+| `t_plan_oper` | 101 | 4 | 0 | 23 | 4 |
+| `t_agr_cred_overdue` | 4 | 0 | 0 | 4 | 0 |
 | `t_agr_cred_restruct` | 1 | 0 | 0 | 1 | 0 |
-| `t_agr_collat` | 3 | 0 | 1 | 1 | 0 |
-| `t_agr_cred_x_agr_collat` | 5 | 0 | 1 | 1 | 0 |
-| `t_xref_agr_prod` | 0 | 2 | 0 | 0 | 2 |
-| `t_xref_oper_type` | 0 | 4 | 0 | 0 | 4 |
+| `t_agr_collat` | 6 | 0 | 0 | 1 | 0 |
+| `t_agr_cred_x_agr_collat` | 9 | 0 | 0 | 1 | 0 |
+| `t_xref_agr_prod` | 0 | 2 | 1 | 0 | 2 |
+| `t_xref_oper_type` | 1 | 4 | 0 | 0 | 4 |
 
-## Configuration and validation
+The fallback rule keeps every production loan in shadow. There is no production-only loan or genuine product reassignment in this snapshot. The [tests](tests/) cover one-sided records, product changes, NULL versus a value, duplicate or incomplete keys, incompatible types and empty inputs separately.
 
-Use `version: 1` and define the following options under `reconciliation`.
+## Parameters
+
+Set `version: 1` at the YAML root. Define these options under `reconciliation`.
 
 | Option | Behavior |
 | --- | --- |
-| `left`, `right` | A table or view with a qualified `name`, or a single SELECT/WITH query in a `file` relative to the YAML file. |
-| `keys` | Ordered nonempty list of columns. Loans use `[agr_cred_id, report_dt]`. The entire tuple must be unique on each side. |
-| `parameters`, source `filter` | Bind named SQL values in a query or a source predicate, such as `report_dt = :as_of`. Repeat `--param name=value` to override declared values. Quote date strings passed to the CLI to preserve the STRING partition type. |
-| `attributes` | `mode: auto` compares all non-key columns with optional `exclude`. `mode: explicit` takes an `include` list. An empty include list compares key presence only. |
-| `context_columns` | Carry optional typed fields from both sides into the reports. |
-| `validation` | `duplicate_keys`, `null_keys` and `schema_mismatch` all default to `fail`. A key failure reports up to five offending tuples per side. |
-| `output` | `report_mode` is `differences_only` (default) or `all` for field detail. Set `path` or pass `--output` for a local or HDFS destination. Both reports publish together under a fresh run ID. |
+| `left`, `right` | Set `type` to `table` or `view` with a qualified `name`, or to `sql` with a query `file` relative to the YAML file. |
+| `keys` | Ordered nonempty list of columns. The whole tuple must be unique on each side. Include `start_dt` for version history. |
+| `parameters`, source `filter` | Bind named values such as `report_dt = :as_of` in SQL or a filter. Snapshot jobs declare `as_of`. Dictionary jobs declare `shadow_src`. |
+| `attributes` | `mode: auto` selects non-key columns with optional `exclude`. `mode: explicit` takes an `include` list. An empty list checks key presence only. |
+| `context_columns` | Carry optional typed fields from both sides in both reports. Exclude them separately if they should not affect equality. |
+| `validation` | `duplicate_keys`, `null_keys` and `schema_mismatch` support `fail`. A key failure reports up to five offending tuples per side. |
+| `output` | Set `path` or pass `--output`. Field detail defaults to `report_mode: differences_only`. Use `all` for every compared field of matched rows. |
 
-Use `--dry-run` to validate actual schemas and keys and print the generated SQL before publishing reports.
+Use `--config` to select a job. Each publication needs a fresh `--run-id`, generated automatically if omitted. Repeat `--param` to override declared YAML scalars. Keep the inner quotes for STRING partition values. A date missing on both sides yields empty reports.
 
 ```bash
-spark-submit reconciliation.py --config samples/configs/t_agr_cred.yaml --dry-run --param "as_of='2026-12-06'"
+# Validate schemas and keys and print SQL without publishing reports.
+spark-submit reconciliation.py --config samples/configs/t_agr_cred.yaml --dry-run --param "as_of='2026-11-30'"
+
+# Compare the copied product dictionary.
+spark-submit reconciliation.py --config samples/configs/t_xref_agr_prod.yaml \
+  --param "shadow_src='1'" --output ./recon-output --run-id copied-products
 ```
 
 ## Jupyter and YARN

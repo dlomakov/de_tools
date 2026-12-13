@@ -8,20 +8,23 @@ def test_portfolio_contracts_and_publication(spark, portfolio_samples, tmp_path)
     target = run(spark, cfg, output=str(tmp_path), run_id="contracts")
     rows = spark.read.parquet(target + "/recon_rows")
     assert rows.columns == ["agr_cred_id", "report_dt", "presence_status", "comparison_status", "mismatch_count"]
-    assert {r.report_dt for r in rows.select("report_dt").distinct().collect()} == {"2026-12-06"}
-    assert {(r.agr_cred_id, r.presence_status, r.comparison_status, r.mismatch_count) for r in rows.collect()} == {
-        ("41000001", "BOTH", "DIFFERENT", 1), ("41000002", "BOTH", "DIFFERENT", 1),
-        ("41000003", "BOTH", "DIFFERENT", 1), ("41000004", "BOTH", "DIFFERENT", 2),
-        ("41000005", "BOTH", "EQUAL", 0), ("41000006", "LEFT_ONLY", "NOT_APPLICABLE", None),
-        ("ca310007-92e7-48cc-8bea-000000000007", "RIGHT_ONLY", "NOT_APPLICABLE", None),
+    assert {r.report_dt for r in rows.select("report_dt").distinct().collect()} == {"2026-11-30"}
+    equal = {"10000001234567", "20000002345678", "30000003456789", "50000005678901"}
+    changed = {
+        "40000004567890": ("400.0000", "400.1000"),
+        "60000006789012": ("600.0000", "600.0100"),
+        "70000007890123": ("1000.0000", "1000.0010"),
+        "80000008901234": ("650.0000", "650.0001"),
     }
+    new = {"aa11bb22-cc33-4d44-ae55-ff666aa777b8", "bb22cc33-dd44-4e55-bf66-aa777bb888c9"}
+    assert {(r.agr_cred_id, r.presence_status, r.comparison_status, r.mismatch_count) for r in rows.collect()} == (
+        {(k, "BOTH", "EQUAL", 0) for k in equal}
+        | {(k, "BOTH", "DIFFERENT", 1) for k in changed}
+        | {(k, "RIGHT_ONLY", "NOT_APPLICABLE", None) for k in new}
+    )
     details = spark.read.parquet(target + "/recon_attributes")
     assert {(r.agr_cred_id, r.attribute_name, r.left_value, r.right_value) for r in details.collect()} == {
-        ("41000001", "total_bal_amt", "1000.0000", "1000.1000"),
-        ("41000002", "total_bal_amt", "2000.0000", "2000.0100"),
-        ("41000003", "total_bal_amt", "300.0000", "300.0010"),
-        ("41000004", "total_bal_amt", "400.0000", "400.0001"),
-        ("41000004", "agr_prod_code", "TERM_LOAN", "CREDIT_LINE"),
+        (k, "total_bal_amt", left, right) for k, (left, right) in changed.items()
     }
     with pytest.raises(FileExistsError):
         run(spark, cfg, output=str(tmp_path), run_id="contracts")
@@ -124,3 +127,19 @@ def test_partial_run_is_not_published(spark, tmp_path):
         _publish(spark, Reports(frame, broken), str(tmp_path), "retry")
     assert list(tmp_path.iterdir()) == []
     assert _publish(spark, Reports(frame, frame), str(tmp_path), "retry").endswith("run_id=retry")
+
+
+def test_business_product_change_and_missing_date(spark, portfolio_samples):
+    # Simulate a changed product and a lost closing date without changing the snapshots.
+    left = spark.sql("""
+        SELECT agr_cred_id, agr_prod_code, agr_cred_close_dt
+        FROM cred_port_lp.v_agr_cred_business WHERE agr_cred_id = '10000001234567'
+    """)
+    right = spark.sql("""
+        SELECT agr_cred_id, 'CREDIT_LINE' AS agr_prod_code, CAST(NULL AS TIMESTAMP) AS agr_cred_close_dt
+        FROM cred_port_lp_shadow.v_agr_cred_business WHERE agr_cred_id = '10000001234567'
+    """)
+    with reconcile(spark, left, right, ["agr_cred_id"]) as reports:
+        assert {(r.attribute_name, r.right_value) for r in reports.attributes.collect()} == {
+            ("agr_prod_code", "CREDIT_LINE"), ("agr_cred_close_dt", None)
+        }

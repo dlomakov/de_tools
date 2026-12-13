@@ -8,7 +8,7 @@ reconciliation:
   right:
     type: table
     name: cred_port_lp_shadow.t_agr_cred_x_agr_collat
-    filter: src_sys_id = '2'
+    filter: src_sys_id IN ('1', '2')
   keys: [agr_cred_id, agr_collat_id, start_dt]
   attributes:
     mode: auto
