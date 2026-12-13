@@ -80,7 +80,7 @@ def test_parameterized_snapshot_and_dry_run(spark, portfolio_samples, tmp_path):
     (tmp_path / "snapshot.sql").write_text(
         "SELECT * FROM cred_port_lp.v_agr_cred_business WHERE report_dt = :as_of")
     target = run(spark, config(tmp_path, **cfg), run_id="earlier", output=str(tmp_path),
-                 parameters={"as_of": "2026-12-05"})
+                 parameters={"as_of": "2026-11-29"})
     assert spark.read.parquet(target + "/recon_rows").count() == 0
     assert spark.read.parquet(target + "/recon_attributes").count() == 0
 
@@ -186,3 +186,59 @@ def test_dry_run_skips_advertised_join_and_stack(spark, tmp_path, monkeypatch):
     assert "FULL OUTER JOIN" in preview and "STACK(" in preview
     assert sum("GROUP BY" in stmt for stmt in executed) == 2
     assert all("FULL OUTER JOIN" not in stmt and "STACK(" not in stmt for stmt in executed)
+
+
+@pytest.mark.parametrize("job, expected", [
+    ("t_agr_cred_raw", (4, 4, 0, 2, 8)),
+    ("t_agr_cred_acc", (15, 4, 0, 6, 4)),
+    ("t_fact_oper", (61, 0, 70, 98, 0)),
+    ("t_fact_oper_daily", (121, 4, 0, 28, 4)),
+    ("t_plan_oper", (101, 4, 0, 23, 4)),
+    ("t_agr_cred_overdue", (4, 0, 0, 4, 0)),
+    ("t_agr_cred_restruct", (1, 0, 0, 1, 0)),
+    ("t_agr_collat", (6, 0, 0, 1, 0)),
+    ("t_agr_cred_x_agr_collat", (9, 0, 0, 1, 0)),
+    ("t_xref_agr_prod", (0, 2, 1, 0, 2)),
+    ("t_xref_oper_type", (1, 4, 0, 0, 4)),
+])
+def test_portfolio_reports(spark, portfolio_samples, tmp_path, job, expected):
+    target = run(spark, portfolio_samples / "configs" / f"{job}.yaml", output=str(tmp_path))
+    rows = spark.read.parquet(target + "/recon_rows").collect()
+    fields = spark.read.parquet(target + "/recon_attributes").count()
+    assert (
+        sum(r.comparison_status == "EQUAL" for r in rows),
+        sum(r.comparison_status == "DIFFERENT" for r in rows),
+        sum(r.presence_status == "LEFT_ONLY" for r in rows),
+        sum(r.presence_status == "RIGHT_ONLY" for r in rows),
+        fields,
+    ) == expected
+    assert sum(r.mismatch_count or 0 for r in rows) == fields
+
+
+@pytest.mark.parametrize("db", ["cred_port_lp", "cred_port_lp_shadow"])
+def test_account_movements_and_repayment_schedule(spark, portfolio_samples, db):
+    # Posted operations identify an account type, not an individual account number.
+    assert not spark.sql(f"""
+        WITH movements AS (
+            SELECT agr_cred_id, src_sys_id, acc_type_code,
+                   SUM(IF(inc_flag = 1, oper_amt, -oper_amt)) AS net
+            FROM {db}.t_fact_oper
+            GROUP BY agr_cred_id, src_sys_id, acc_type_code
+        ), balances AS (
+            SELECT agr_cred_id, src_sys_id, acc_type_code, SUM(acc_amt) AS balance
+            FROM {db}.t_agr_cred_acc WHERE report_dt = '2026-11-30'
+            GROUP BY agr_cred_id, src_sys_id, acc_type_code
+        )
+        SELECT * FROM movements FULL OUTER JOIN balances USING (agr_cred_id, src_sys_id, acc_type_code)
+        WHERE NOT (net <=> balance)
+    """).collect()
+
+    # EXCEPT ALL preserves repeated payments. Missed and future installments can remain unpaid.
+    assert not spark.sql(f"""
+        SELECT agr_cred_id, src_sys_id, acc_type_code, inc_flag, oper_dttm, oper_amt
+        FROM {db}.v_fact_oper_business WHERE oper_type_code = 'REPAY'
+        EXCEPT ALL
+        SELECT agr_cred_id, src_sys_id, acc_type_code, inc_flag, plan_oper_dttm, plan_oper_amt
+        FROM {db}.v_plan_oper_business
+        WHERE oper_type_code = 'REPAY' AND start_dt <= plan_oper_dttm AND plan_oper_dttm < end_dt
+    """).collect()

@@ -8,7 +8,7 @@ reconciliation:
   right:
     type: view
     name: cred_port_lp_shadow.v_plan_oper_business
-    filter: src_sys_id = '2'
+    filter: src_sys_id IN ('1', '2')
   keys: [agr_cred_id, plan_oper_id, acc_type_code, inc_flag, start_dt]
   attributes:
     mode: auto

@@ -1,3 +1,7 @@
+-- Run once in an empty Hive catalog. Both databases use the same table definitions.
+-- Only the two snapshots partition by report_dt. Overdue periods have no source partition.
+-- Source 1 supplies production and fallback rows. Source 2 supplies the other shadow rows.
+
 CREATE DATABASE cred_port_lp;
 
 CREATE DATABASE cred_port_lp_shadow;
